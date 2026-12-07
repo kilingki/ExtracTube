@@ -236,7 +236,7 @@ def main(args):
     timestamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
     run = (args.run or ROOT/'tests/bottleneck/runs'/category/timestamp).resolve()
     run.mkdir(parents=True, exist_ok=False)
-    tokenizer = '/home/kjh/workspace/models/llm/tf/qwen3.8-27b'
+    tokenizer = os.environ.get('EXTRACTUBE_TOKENIZER_PATH', str(ROOT.parent / 'models/llm/tf/qwen3.8-27b'))
     vision_cfg = VisionSettings(infer_base_url=args.infer_url,
                                 max_http_seconds=args.vision_max_http_seconds,
                                 max_inference_calls=args.vision_max_calls)

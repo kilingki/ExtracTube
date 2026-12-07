@@ -313,7 +313,8 @@ def selftest():
 
 BROWSER_JS = r"""
 const fs=require('fs'),path=require('path'),{pathToFileURL}=require('url');
-const {chromium}=require('C:/Users/MaxedSet/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const playwrightPath=process.env.EXTRACTUBE_PLAYWRIGHT_PATH || path.join(require('os').homedir(), '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium}=require(playwrightPath);
 (async()=>{
  const cfg=JSON.parse(process.argv[1]), browser=await chromium.launch({channel:'chrome',headless:true});
  const results=[],out={engine:'bundled Playwright / installed Chrome',viewports:results,network_requests:[],page_errors:[]};

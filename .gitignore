@@ -35,11 +35,19 @@ coverage.xml
 .DS_Store
 Thumbs.db
 
-# Local-only files
-local/
+# Local design, configuration, and private files
+/local/
+/private/
+/secrets/
+/.cursor/
+/localhub.toml
+/AGENTS.md
 
 # Internal test and experiment documentation
 /tests/**/README.md
+/tests/**/validation_report.md
+/tests/**/*_execution.before.md
+/results.html
 
 # Stage work files
 data/
@@ -97,5 +105,3 @@ tests/T5/work/
 /tests/revision/**/runs/
 /tests/revision/**/reviews/
 /tests/revision/**/runtime/
-
-AGENTS.md

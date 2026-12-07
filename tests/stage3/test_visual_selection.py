@@ -23,7 +23,7 @@ from extractube.errors import ContentError, InferenceJobFailed
 from extractube.settings import ContentSettings, Settings
 
 
-MODEL_DIR = Path('/home/kjh/workspace/models/llm/tf/qwen3.8-27b')
+MODEL_DIR = Path(__file__).resolve().parents[3] / 'models/llm/tf/qwen3.8-27b'
 SAVED_E02_ROOT = Path(__file__).resolve().parents[1] / 'revision/R1/runs/20261111_e02'
 
 
