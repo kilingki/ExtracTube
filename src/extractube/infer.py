@@ -32,6 +32,14 @@ SERVER_DEFAULTS = {
 }
 
 
+def asr_form(settings: Settings) -> dict[str, str]:
+    fields = {**ASR_FORM, "language": settings.language}
+    prompt = settings.asr_prompt.strip()
+    if prompt:
+        fields["prompt"] = prompt
+    return fields
+
+
 @dataclass
 class InferResponse:
     status: int
@@ -52,9 +60,7 @@ class HttpInferClient:
         body = build_multipart(
             [
                 ("file", "file", "source.wav", "audio/wav", wav_path.read_bytes()),
-                ("field", "response_format", ASR_FORM["response_format"]),
-                ("field", "include_chunks", ASR_FORM["include_chunks"]),
-                ("field", "language", self.settings.language),
+                *(("field", key, value) for key, value in asr_form(self.settings).items()),
             ],
             boundary,
         )

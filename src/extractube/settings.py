@@ -19,6 +19,7 @@ class Settings:
     yt_dlp_format: str = "bv*[height<=1080][protocol=https]+ba[protocol=https]/b"
     merge_format: str = "mp4"
     max_body_bytes: int = 1073741824
+    asr_prompt: str = ""
 
     def copy(self, **changes: object) -> Settings:
         return replace(self, **changes)

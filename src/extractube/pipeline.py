@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Callable
 from extractube import infer, media, sentences, store
 from extractube.errors import PipelineError
-from extractube.infer import ASR_FORM, SERVER_DEFAULTS
+from extractube.infer import SERVER_DEFAULTS
 from extractube.sentences import POLICY_ID, SentenceError
 from extractube.settings import Settings, VisionSettings, ContentSettings
 
@@ -384,7 +384,7 @@ def _expected_settings(stage: str, settings: Settings, video_id: str) -> dict[st
     if stage == "asr":
         return {
             "infer_model_id": settings.asr_model_id,
-            "form": {**ASR_FORM, "language": settings.language},
+            "form": infer.asr_form(settings),
         }
     if stage == "fa":
         return {"infer_model_id": settings.fa_model_id}

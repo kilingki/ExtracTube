@@ -38,6 +38,7 @@ def _run_main(argv: list[str] | None = None) -> int:
     run_parser.add_argument("--asr-model", default="qwen-asr")
     run_parser.add_argument("--fa-model", default="qwen-fa")
     run_parser.add_argument("--language", choices=("ko", "en"), default="ko")
+    run_parser.add_argument("--asr-prompt", default="", help="전사할 때 참고할 용어와 문맥")
     run_parser.add_argument("--data-root", type=Path, default=Path("data"))
     run_parser.add_argument("--timeout", type=float, default=7200)
     run_parser.add_argument("--format", dest="yt_dlp_format", default=Settings.yt_dlp_format)
@@ -54,6 +55,7 @@ def _run_main(argv: list[str] | None = None) -> int:
         asr_model_id=args.asr_model,
         fa_model_id=args.fa_model,
         language=args.language,
+        asr_prompt=args.asr_prompt,
         data_root=args.data_root,
         timeout_seconds=args.timeout,
         yt_dlp_format=args.yt_dlp_format,
@@ -255,6 +257,7 @@ def _batch_main(argv: list[str]) -> int:
     parser.add_argument("--asr-model", default="qwen-asr")
     parser.add_argument("--fa-model", default="qwen-fa")
     parser.add_argument("--language", choices=("ko", "en"), default="ko")
+    parser.add_argument("--asr-prompt", default="", help="전사할 때 참고할 용어와 문맥")
     parser.add_argument("--data-root", type=Path, default=Path("data"))
     parser.add_argument("--timeout", type=float, default=7200)
     parser.add_argument("--format", dest="yt_dlp_format", default=Settings.yt_dlp_format)
@@ -280,6 +283,7 @@ def _batch_main(argv: list[str]) -> int:
         asr_model_id=args.asr_model,
         fa_model_id=args.fa_model,
         language=args.language,
+        asr_prompt=args.asr_prompt,
         data_root=args.data_root,
         timeout_seconds=args.timeout,
         yt_dlp_format=args.yt_dlp_format,
