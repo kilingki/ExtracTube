@@ -18,7 +18,7 @@ def _run_main(argv: list[str] | None = None) -> int:
     sub.add_parser("stage2", help="완료한 Stage 1에서 시각 자료를 처리합니다.")
     sub.add_parser("stage2-verify", help="Stage 2 산출물을 로컬 검증합니다.")
     run_parser.add_argument("url")
-    run_parser.add_argument("--through", choices=("stage1", "stage2", "stage3"), default="stage1")
+    run_parser.add_argument("--through", choices=("stage1", "stage2", "stage3", "article"), default="stage1")
     run_parser.add_argument('--tokenizer-path', default='')
     run_parser.add_argument('--content-max-calls', type=int, default=100)
     run_parser.add_argument('--content-max-http-seconds', type=float, default=7200)
@@ -27,6 +27,8 @@ def _run_main(argv: list[str] | None = None) -> int:
         action='store_true',
         help='영상 길이에 비례한 추론 시간 상한을 적용합니다.',
     )
+    run_parser.add_argument("--title", help="--through article의 글 제목")
+    run_parser.add_argument("--glossary", type=Path, help="--through article에서 사용할 확인된 용어 JSON")
     run_parser.add_argument("--force", action="store_true", help="video부터 다시 처리합니다.")
     run_parser.add_argument(
         "--from",
@@ -44,7 +46,51 @@ def _run_main(argv: list[str] | None = None) -> int:
     run_parser.add_argument("--format", dest="yt_dlp_format", default=Settings.yt_dlp_format)
     run_parser.add_argument("--merge-format", default="mp4")
     run_parser.add_argument("--max-body-bytes", type=int, default=1073741824)
+    excerpt = sub.add_parser("write-excerpt", help="Stage 1의 짧은 전사 구간을 집필합니다.")
+    excerpt.add_argument("video_id")
+    excerpt.add_argument("--start", type=int, required=True, help="시작 문장 번호 (0부터)")
+    excerpt.add_argument("--end", type=int, required=True, help="끝 문장 번호 (포함 제외)")
+    excerpt.add_argument("--title", required=True)
+    excerpt.add_argument("--data-root", type=Path, default=Path("data"))
+    excerpt.add_argument("--infer-url", default="http://127.0.0.1:8095")
+    full_article = sub.add_parser("write-article", help="Stage 1의 전사 전체를 집필합니다.")
+    full_article.add_argument("video_id")
+    full_article.add_argument("--title")
+    full_article.add_argument("--glossary", type=Path, help="확인된 용어 JSON")
+    full_article.add_argument("--data-root", type=Path, default=Path("data"))
+    full_article.add_argument("--infer-url", default="http://127.0.0.1:8095")
+    full_article.add_argument("--content-max-calls", type=int, default=100)
+    full_article.add_argument("--content-max-http-seconds", type=float, default=7200)
+    tree_reader = sub.add_parser("render-reader", help="저장된 전체 글을 트리 리더로 렌더링합니다.")
+    tree_reader.add_argument("video_id")
+    tree_reader.add_argument("--run", dest="run_id", required=True)
+    tree_reader.add_argument("--data-root", type=Path, default=Path("data"))
+    library = sub.add_parser("render-library", help="저장된 변환 결과와 검색 페이지를 렌더링합니다.")
+    library.add_argument("--data-root", type=Path, default=Path("data"))
     args = parser.parse_args(argv)
+
+    if args.command == "render-library":
+        from .reader import render_library
+
+        try:
+            print(render_library(data_root=args.data_root))
+        except (PipelineError, OSError, KeyError, TypeError, ValueError) as exc:
+            print(f"변환 결과 목록 생성 실패: {exc}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "render-reader":
+        from .reader import render_saved_reader
+
+        try:
+            print(render_saved_reader(args.video_id, args.run_id, data_root=args.data_root))
+        except (PipelineError, OSError, KeyError, TypeError, ValueError) as exc:
+            print(f"리더 생성 실패: {exc}", file=sys.stderr)
+            return 2 if isinstance(exc, PipelineError) and exc.kind == "usage" else 1
+        return 0
+    if args.command in ("write-excerpt", "write-article"):
+        return _text_article_main(args)
+    if (args.title is not None or args.glossary is not None) and args.through != "article":
+        parser.error("--title과 --glossary는 --through article에서 사용합니다.")
 
     if args.force and args.from_stage:
         print("--force와 --from은 함께 지정할 수 없습니다.", file=sys.stderr)
@@ -69,7 +115,7 @@ def _run_main(argv: list[str] | None = None) -> int:
             settings,
             force=args.force,
             from_stage=args.from_stage,
-            through=args.through,
+            through="stage1" if args.through == "article" else args.through,
             content_settings=_content_settings(args) if args.through == 'stage3' else None,
             **extra_kwargs,
         )
@@ -98,11 +144,57 @@ def _run_main(argv: list[str] | None = None) -> int:
     print(f"work_dir={result.work_dir}")
     if result.audio_to_video_offset_seconds is not None:
         print(f"audio_to_video_offset_seconds={result.audio_to_video_offset_seconds}")
+    if args.through == "article":
+        return _text_article_main(args, stage1=result)
     if getattr(result, 'content', None) is not None:
         _show_stage2(result.vision)
         return _show_content(result.content)
     if result.vision is not None:
         return _show_stage2(result.vision)
+    return 0
+
+
+def _text_article_main(args, *, stage1=None):
+    from .excerpt import write_article, write_excerpt
+    from .settings import ContentSettings
+    from .store import read
+
+    try:
+        if args.command == "write-excerpt":
+            directory = write_excerpt(
+                args.video_id, args.start, args.end, args.title,
+                ContentSettings(infer_base_url=args.infer_url), data_root=args.data_root,
+            )
+        else:
+            settings = ContentSettings(
+                infer_base_url=args.infer_url,
+                max_inference_calls=args.content_max_calls,
+                max_http_seconds=args.content_max_http_seconds,
+            )
+            directory = write_article(
+                stage1.video_id if stage1 is not None else args.video_id,
+                args.title, settings, data_root=args.data_root,
+                expected_sentences=stage1.stages["sentences"].record if stage1 is not None else None,
+                glossary=read(args.glossary) if args.glossary is not None else None,
+            )
+    except KeyboardInterrupt:
+        return 130
+    except PipelineError as exc:
+        print(exc, file=sys.stderr)
+        if exc.diagnostic is not None:
+            print(f"diagnostic={exc.diagnostic}", file=sys.stderr)
+        return 2 if exc.kind == "usage" else 1
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"글 입력/저장 오류: {exc}", file=sys.stderr)
+        return 1
+
+    report = read(directory / "report.json")
+    print(
+        f"execution_status={report['execution_status']} quality_status={report['quality_status']} "
+        f"inference_calls={report['inference_calls']} unresolved={report['unresolved']}"
+    )
+    print(f"html={directory / 'article.html'}")
+    print(f"report={directory / 'report.json'}")
     return 0
 
 

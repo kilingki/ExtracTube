@@ -597,7 +597,8 @@ def validate(value, spec):
     for note_indices, detail in soft_notes:
         if len(value['unresolved']) >= 16:
             break
-        reason_text = f'자동 수리 후 표기 확인 필요({detail})'[:1000]
+        reason = spec.get('soft_anchor_reason', '자동 수리 후 표기 확인 필요')
+        reason_text = f'{reason}({detail})'[:1000]
         if not any(
             r['source_indices'] == note_indices and r['reason'] == reason_text
             for r in value['unresolved']
